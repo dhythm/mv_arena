@@ -2,7 +2,7 @@
 
 - **完成映像**：[`out/gyakko_metronome_mv.mp4`](./out/gyakko_metronome_mv.mp4)
 - **仕様実測**：1920×1080 / 30fps / **75.20秒**（2256フレーム）/ H.264 + AAC（44.1kHz ステレオ）/ 132.09 MB
-- **作業フォルダ**：`/Users/yuta.okada/local/mv_arena/mv_gyakko_metronome`（フォルダ外への変更なし、push・公開・投稿なし）
+- **作業フォルダ**：`/Users/yuta.okada/local/mv_arena/gemini_neon_gyakko_metronome`（フォルダ外への変更なし、push・公開・投稿なし）
 
 ---
 
@@ -75,8 +75,8 @@
 
 ## 5. 再出力手順（Git コミット済み最小セットから）
 ```bash
-cd mv_gyakko_metronome/video
+cd gemini_neon_gyakko_metronome/video
 npm ci
 npm run render:full
-# -> mv_gyakko_metronome/out/gyakko_metronome_mv.mp4 が生成されます
+# -> gemini_neon_gyakko_metronome/out/gyakko_metronome_mv.mp4 が生成されます
 ```

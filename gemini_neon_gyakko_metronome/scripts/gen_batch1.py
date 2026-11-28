@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from generate_image import generate_image
 from process_sprites import chromakey_green
 
-ROOT = Path("/Users/yuta.okada/local/mv_arena/mv_gyakko_metronome/assets")
+ROOT = Path(__file__).resolve().parent.parent / "assets"
 CHAR_SHEET = ROOT / "raw/01_char_sheet.png"
 
 STYLE_COMMON = """Using the exact same original teenage girl character Minato from the attached character reference sheet (identical short dark navy bob hair #0B1026, oversized white trench coat #F4F5F0, dark navy turtleneck & pleated shorts & dark boots #0B1026, red cuff straps, red wired earphone cord, small red lapel pin).

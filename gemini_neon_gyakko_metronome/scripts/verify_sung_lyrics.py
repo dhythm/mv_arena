@@ -6,7 +6,7 @@ import urllib.request
 from pathlib import Path
 
 ENV_PATH = Path("/Users/yuta.okada/local/mv_from_note/.env.local")
-AUDIO = Path("/Users/yuta.okada/local/mv_arena/mv_gyakko_metronome/audio/song_master.mp3")
+AUDIO = Path(__file__).resolve().parent.parent / "audio/song_master.mp3"
 
 
 def load_key() -> str:

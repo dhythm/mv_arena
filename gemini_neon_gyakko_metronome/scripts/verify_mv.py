@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path("/Users/yuta.okada/local/mv_arena/mv_gyakko_metronome")
+ROOT = Path(__file__).resolve().parent.parent
 MP4 = ROOT / "out/gyakko_metronome_mv.mp4"
 LYRICS_MD = ROOT / "lyrics.md"
 TIMELINE_JSON = ROOT / "timeline.json"

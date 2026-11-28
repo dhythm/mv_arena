@@ -279,7 +279,7 @@ def main() -> None:
         tr = run_transcribe(api_key, uri, mime)
         result["gemini_3_5_transcribe"] = tr
 
-        lyrics_path = Path("/Users/yuta.okada/local/mv_arena/mv_gyakko_metronome/lyrics.md")
+        lyrics_path = Path(__file__).resolve().parent.parent / "lyrics.md"
         lyrics_text = lyrics_path.read_text(encoding="utf-8") if lyrics_path.exists() else ""
         print("Running gemini-2.5-flash line & section alignment...")
         fl = run_flash_alignment(api_key, uri, mime, lyrics_text)

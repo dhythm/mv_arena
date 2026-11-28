@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from generate_image import generate_image
 from process_sprites import chromakey_green
 
-ROOT = Path("/Users/yuta.okada/local/mv_arena/mv_gyakko_metronome/assets")
+ROOT = Path(__file__).resolve().parent.parent / "assets"
 CHAR_SHEET = ROOT / "raw/01_char_sheet.png"
 
 DELTA_COMMON = """You are creating an animation frame variation for the EXACT SAME character Minato from the attached reference images.

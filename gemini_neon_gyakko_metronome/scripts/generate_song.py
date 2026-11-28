@@ -9,7 +9,7 @@ import urllib.request
 from pathlib import Path
 
 ENV_PATH = Path("/Users/yuta.okada/local/mv_from_note/.env.local")
-OUT_DIR = Path("/Users/yuta.okada/local/mv_arena/mv_gyakko_metronome/audio")
+OUT_DIR = Path(__file__).resolve().parent.parent / "audio"
 
 
 def load_gemini_key() -> str:
