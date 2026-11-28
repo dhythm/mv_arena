@@ -2,12 +2,12 @@
 
 ## 1. 共通の動画制作テクニック（グローバルスキル参照）
 
-動画・MV制作の共通手順・演出・実装・検証・Git運用のノウハウは、グローバルスキル **`video-production-craft`** に集約している。作業開始前に必ず以下を読み、作業フェーズに応じて該当の `references/*.md` を参照すること。
+動画・MV制作の共通手順・演出・実装・検証・Git運用のノウハウは、グローバルスキル **`video-craft`** に集約している。作業開始前に必ず以下を読み、作業フェーズに応じて該当の `references/*.md` を参照すること。
 
-- **スキル名**：`video-production-craft`
-- **Antigravity**：`~/.gemini/config/skills/video-production-craft/SKILL.md`
-- **Claude Code / Codex**：`~/.agents/skills/video-production-craft/SKILL.md`
-- **実体リポジトリ**：`~/local/video-craft-skills/skills/video-production-craft/`
+- **スキル名**：`video-craft`
+- **Antigravity**：`~/.gemini/config/skills/video-craft/SKILL.md`
+- **Claude Code / Codex**：`~/.agents/skills/video-craft/SKILL.md`
+- **実体リポジトリ**：`~/local/video-craft-skills/skills/video-craft/`
 
 ※ 制作中に新しい汎用ノウハウ・不具合対策を得た場合は、このファイルに重複記載せず `~/local/video-craft-skills/` 側へ還元して全リポジトリへ反映する。
 
@@ -15,7 +15,7 @@
 
 ## 2. `mv_arena` 固有のルール（本リポジトリでの上書き条件）
 
-以下は `video-production-craft` の一般カタログより優先される、`mv_arena` 独自の制約である。
+以下は `video-craft` の一般カタログより優先される、`mv_arena` 独自の制約である。
 
 ### 作業場所と並行作業の隔離
 - 複数インスタンスで並行制作を行うため、必ず **専用の作業フォルダ** を作成してその中で完結させる。
@@ -23,7 +23,7 @@
 
 ### 成果物仕様と制作方針
 - **出力仕様**：1920×1080、30fps、60〜90秒、音声つき MP4（H.264 + AAC）。
-- **動画生成AIは使わない**（`video-production-craft` に収録されている Dreamina / Seedance・Google Flow・Colab 動画生成は本リポジトリでは使用禁止）。静止画イラスト × コードの3D舞台（Three.js）× コードによる編集（Remotion・ffmpeg）で構成する。
+- **動画生成AIは使わない**（`video-craft` に収録されている Dreamina / Seedance・Google Flow・Colab 動画生成は本リポジトリでは使用禁止）。静止画イラスト × コードの3D舞台（Three.js）× コードによる編集（Remotion・ffmpeg）で構成する。
 - **使用可能な生成手段**：
   - 曲：Lyria 3.5（`GEMINI_API_KEY`）。日本語発音改善・歌入り編曲が必要な場合は ACE Music（`acemusic-v1.1` 等）。
   - 絵：Nano Banana（`gemini-nano-banana-2.1` 等）。難しい場合は GPT Image（`codex exec`）。
