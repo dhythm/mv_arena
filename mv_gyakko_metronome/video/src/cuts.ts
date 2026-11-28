@@ -1,11 +1,11 @@
 export type PaletteMode = "dark" | "pre" | "chorus_red" | "chorus_white" | "outro_white";
 
 export type MotifMode =
-  | "cage_pendulum"      // Form 1: Glass cage + rigid clicking pendulum
-  | "rail_rulers"        // Form 2: Elevated catenary gates + red calibration lasers
-  | "cracking_rings"     // Form 3: 3 spinning tilted clock rings + cracking glass + grabbing needle
-  | "shattered_arc"      // Form 4: Exploding glass shards + giant sweeping vermilion/white light baton arcs
-  | "dawn_horizon_needle"; // Form 5: Calm dawn horizon arc rising to one solitary vertical red needle
+  | "cage_pendulum"
+  | "rail_rulers"
+  | "cracking_rings"
+  | "shattered_arc"
+  | "dawn_horizon_needle";
 
 export type CameraMode =
   | "click_zoom"
@@ -87,35 +87,36 @@ export interface CutDef {
   showTitle?: "main" | "subtitle" | "break_banner" | "end_title";
 }
 
+// Precisely aligned to ACE Music Version A (160.64 BPM, 75.20s) measured beats & ASR timestamps
 export const CUTS: CutDef[] = [
-  { id: "C01", start: 0.00,  end: 2.71,  section: "intro_clicks", palette: "dark",         motif: "cage_pendulum",       camera: "click_zoom",         char: "intro_silhouette" },
-  { id: "C02", start: 2.71,  end: 4.96,  section: "intro_clicks", palette: "dark",         motif: "cage_pendulum",       camera: "dutch_push",         char: "intro_eye_flash" },
-  { id: "C03", start: 4.96,  end: 6.09,  section: "intro_clicks", palette: "dark",         motif: "cage_pendulum",       camera: "whip_drop",          char: "intro_eye_flash" },
-  { id: "C04", start: 6.09,  end: 9.09,  section: "intro_band",   palette: "dark",         motif: "rail_rulers",         camera: "fpv_tunnel",         char: "stand_center",         showTitle: "main" },
-  { id: "C05", start: 9.09,  end: 12.09, section: "intro_band",   palette: "dark",         motif: "rail_rulers",         camera: "orbit_left",         char: "stand_center",         showTitle: "subtitle" },
+  { id: "C01", start: 0.00,  end: 2.51,  section: "intro_clicks", palette: "dark",         motif: "cage_pendulum",       camera: "click_zoom",         char: "intro_silhouette" },
+  { id: "C02", start: 2.51,  end: 5.16,  section: "intro_clicks", palette: "dark",         motif: "cage_pendulum",       camera: "dutch_push",         char: "intro_eye_flash" },
+  { id: "C03", start: 5.16,  end: 6.28,  section: "intro_clicks", palette: "dark",         motif: "cage_pendulum",       camera: "whip_drop",          char: "intro_eye_flash" },
+  { id: "C04", start: 6.28,  end: 9.27,  section: "intro_band",   palette: "dark",         motif: "rail_rulers",         camera: "fpv_tunnel",         char: "stand_center",         showTitle: "main" },
+  { id: "C05", start: 9.27,  end: 12.26, section: "intro_band",   palette: "dark",         motif: "rail_rulers",         camera: "orbit_left",         char: "stand_center",         showTitle: "subtitle" },
 
-  { id: "C06", start: 12.09, end: 15.10, section: "verse",        palette: "dark",         motif: "rail_rulers",         camera: "track_right",        char: "stand_right",          lyricId: 1,  lyricLayout: "vert_left" },
-  { id: "C07", start: 15.10, end: 18.10, section: "verse",        palette: "dark",         motif: "rail_rulers",         camera: "low_dolly",          char: "stand_left",           lyricId: 2,  lyricLayout: "horiz_right_block" },
-  { id: "C08", start: 18.10, end: 20.90, section: "verse",        palette: "dark",         motif: "rail_rulers",         camera: "pan_dutch",          char: "stand_low_focus",      lyricId: 3,  lyricLayout: "diag_center_band" },
-  { id: "C09", start: 20.90, end: 24.09, section: "verse",        palette: "dark",         motif: "rail_rulers",         camera: "zoom_heartbeat",     char: "closeup_snap",         lyricId: 4,  lyricLayout: "vert_right_split" },
+  { id: "C06", start: 12.26, end: 15.30, section: "verse",        palette: "dark",         motif: "rail_rulers",         camera: "track_right",        char: "stand_right",          lyricId: 1,  lyricLayout: "vert_left" },
+  { id: "C07", start: 15.30, end: 18.25, section: "verse",        palette: "dark",         motif: "rail_rulers",         camera: "low_dolly",          char: "stand_left",           lyricId: 2,  lyricLayout: "horiz_right_block" },
+  { id: "C08", start: 18.25, end: 21.00, section: "verse",        palette: "dark",         motif: "rail_rulers",         camera: "pan_dutch",          char: "stand_low_focus",      lyricId: 3,  lyricLayout: "diag_center_band" },
+  { id: "C09", start: 21.00, end: 24.25, section: "verse",        palette: "dark",         motif: "rail_rulers",         camera: "zoom_heartbeat",     char: "closeup_snap",         lyricId: 4,  lyricLayout: "vert_right_split" },
 
-  { id: "C10", start: 24.09, end: 27.09, section: "pre_chorus",   palette: "pre",          motif: "cracking_rings",      camera: "orbit_tilt_rise",    char: "reach_ready",          lyricId: 5,  lyricLayout: "split_top_bottom" },
-  { id: "C11", start: 27.09, end: 29.85, section: "pre_chorus",   palette: "pre",          motif: "cracking_rings",      camera: "handheld_crack",     char: "reach_ready",          lyricId: 6,  lyricLayout: "crack_offset" },
-  { id: "C12", start: 29.85, end: 32.80, section: "pre_chorus",   palette: "pre",          motif: "cracking_rings",      camera: "grab_push",          char: "reach_to_grab",        lyricId: 7,  lyricLayout: "corner_slam" },
-  { id: "C13", start: 32.80, end: 36.09, section: "pre_chorus",   palette: "pre",          motif: "cracking_rings",      camera: "ramp_flash",         char: "grab_to_closeup",      lyricId: 8,  lyricLayout: "expand_flash" },
+  { id: "C10", start: 24.25, end: 27.20, section: "pre_chorus",   palette: "pre",          motif: "cracking_rings",      camera: "orbit_tilt_rise",    char: "reach_ready",          lyricId: 5,  lyricLayout: "split_top_bottom" },
+  { id: "C11", start: 27.20, end: 29.90, section: "pre_chorus",   palette: "pre",          motif: "cracking_rings",      camera: "handheld_crack",     char: "reach_ready",          lyricId: 6,  lyricLayout: "crack_offset" },
+  { id: "C12", start: 29.90, end: 32.90, section: "pre_chorus",   palette: "pre",          motif: "cracking_rings",      camera: "grab_push",          char: "reach_to_grab",        lyricId: 7,  lyricLayout: "corner_slam" },
+  { id: "C13", start: 32.90, end: 35.65, section: "pre_chorus",   palette: "pre",          motif: "cracking_rings",      camera: "ramp_flash",         char: "grab_to_closeup",      lyricId: 8,  lyricLayout: "expand_flash" },
 
-  { id: "C14", start: 36.09, end: 39.20, section: "chorus_1",     palette: "chorus_red",   motif: "shattered_arc",       camera: "chorus_fpv",         char: "chorus_slash_hero",    lyricId: 9,  lyricLayout: "chorus_mega_left" },
-  { id: "C15", start: 39.20, end: 42.30, section: "chorus_1",     palette: "chorus_red",   motif: "shattered_arc",       camera: "chorus_orbit",       char: "chorus_run_right",     lyricId: 10, lyricLayout: "chorus_diag_slide" },
-  { id: "C16", start: 42.30, end: 45.09, section: "chorus_1",     palette: "chorus_red",   motif: "shattered_arc",       camera: "chorus_crane",       char: "chorus_run_jump",      lyricId: 11, lyricLayout: "chorus_arc_center" },
-  { id: "C17", start: 45.09, end: 48.09, section: "chorus_break", palette: "chorus_red",   motif: "shattered_arc",       camera: "chorus_360",         char: "chorus_flash_tri",     showTitle: "break_banner" },
-  { id: "C18", start: 48.09, end: 51.10, section: "chorus_2",     palette: "chorus_white", motif: "shattered_arc",       camera: "chorus_white_fpv",   char: "chorus_slash_hero",    lyricId: 12, lyricLayout: "chorus_asymmetric" },
-  { id: "C19", start: 51.10, end: 54.20, section: "chorus_2",     palette: "chorus_red",   motif: "shattered_arc",       camera: "chorus_track_fast",  char: "chorus_run_left_sweep",lyricId: 13, lyricLayout: "chorus_full_sweep" },
-  { id: "C20", start: 54.20, end: 57.20, section: "chorus_2",     palette: "chorus_white", motif: "shattered_arc",       camera: "chorus_low_crane",   char: "chorus_grab_to_slash", lyricId: 14, lyricLayout: "chorus_beat_drop" },
-  { id: "C21", start: 57.20, end: 60.09, section: "chorus_2",     palette: "chorus_red",   motif: "shattered_arc",       camera: "chorus_climax_whip", char: "chorus_climax_hero",   lyricId: 15, lyricLayout: "chorus_climax_stack" },
-  { id: "C22", start: 60.09, end: 62.90, section: "chorus_tag",   palette: "chorus_white", motif: "shattered_arc",       camera: "chorus_exit_crane",  char: "chorus_exit_run" },
+  { id: "C14", start: 35.65, end: 39.15, section: "chorus_1",     palette: "chorus_red",   motif: "shattered_arc",       camera: "chorus_fpv",         char: "chorus_slash_hero",    lyricId: 9,  lyricLayout: "chorus_mega_left" },
+  { id: "C15", start: 39.15, end: 42.35, section: "chorus_1",     palette: "chorus_red",   motif: "shattered_arc",       camera: "chorus_orbit",       char: "chorus_run_right",     lyricId: 10, lyricLayout: "chorus_diag_slide" },
+  { id: "C16", start: 42.35, end: 45.05, section: "chorus_1",     palette: "chorus_red",   motif: "shattered_arc",       camera: "chorus_crane",       char: "chorus_run_jump",      lyricId: 11, lyricLayout: "chorus_arc_center" },
+  { id: "C17", start: 45.05, end: 48.00, section: "chorus_break", palette: "chorus_red",   motif: "shattered_arc",       camera: "chorus_360",         char: "chorus_flash_tri",     showTitle: "break_banner" },
+  { id: "C18", start: 48.00, end: 51.05, section: "chorus_2",     palette: "chorus_white", motif: "shattered_arc",       camera: "chorus_white_fpv",   char: "chorus_slash_hero",    lyricId: 12, lyricLayout: "chorus_asymmetric" },
+  { id: "C19", start: 51.05, end: 54.20, section: "chorus_2",     palette: "chorus_red",   motif: "shattered_arc",       camera: "chorus_track_fast",  char: "chorus_run_left_sweep",lyricId: 13, lyricLayout: "chorus_full_sweep" },
+  { id: "C20", start: 54.20, end: 57.10, section: "chorus_2",     palette: "chorus_white", motif: "shattered_arc",       camera: "chorus_low_crane",   char: "chorus_grab_to_slash", lyricId: 14, lyricLayout: "chorus_beat_drop" },
+  { id: "C21", start: 57.10, end: 59.95, section: "chorus_2",     palette: "chorus_red",   motif: "shattered_arc",       camera: "chorus_climax_whip", char: "chorus_climax_hero",   lyricId: 15, lyricLayout: "chorus_climax_stack" },
+  { id: "C22", start: 59.95, end: 62.60, section: "chorus_tag",   palette: "chorus_white", motif: "shattered_arc",       camera: "chorus_exit_crane",  char: "chorus_exit_run" },
 
-  { id: "C23", start: 62.90, end: 66.50, section: "outro",        palette: "outro_white",  motif: "dawn_horizon_needle", camera: "outro_orbit_back",   char: "outro_turn",           lyricId: 16, lyricLayout: "outro_serene" },
-  { id: "C24", start: 66.50, end: 74.80, section: "outro",        palette: "outro_white",  motif: "dawn_horizon_needle", camera: "outro_final_snap",   char: "outro_fade_out",       showTitle: "end_title" },
+  { id: "C23", start: 62.60, end: 66.50, section: "outro",        palette: "outro_white",  motif: "dawn_horizon_needle", camera: "outro_orbit_back",   char: "outro_turn",           lyricId: 16, lyricLayout: "outro_serene" },
+  { id: "C24", start: 66.50, end: 75.20, section: "outro",        palette: "outro_white",  motif: "dawn_horizon_needle", camera: "outro_final_snap",   char: "outro_fade_out",       showTitle: "end_title" },
 ];
 
 export function getCutAtTime(timeSec: number): CutDef {

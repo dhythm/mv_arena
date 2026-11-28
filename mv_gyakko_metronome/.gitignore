@@ -13,6 +13,7 @@ assets/batch*_log.json
 # Unused takes, raw untrimmed audio, and intermediate ASR dumps
 audio/take1*
 audio/take2*
+audio/ace_v11_*
 
 # OS / Python caches
 .DS_Store

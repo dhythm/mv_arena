@@ -28,31 +28,31 @@ export const GraphicOverlays: React.FC = () => {
   const hudColor = isLightBg ? COLORS.ink : COLORS.white;
   const accentColor = isChorusRed ? COLORS.ink : COLORS.red;
 
-  // Major transition flashes / wipes anchored on exact musical section boundaries:
-  // 1) Intro 1 -> Intro 2 band drop at 6.09s (white slash wipe)
+  // Major transition flashes / wipes anchored on ACE Music Version A exact musical boundaries:
+  // 1) Intro 1 -> Intro 2 band drop at 6.28s (white slash wipe)
   const bandDropWipe =
-    timeSec >= 5.88 && timeSec <= 6.32
-      ? 1 - Math.abs((timeSec - 6.09) / 0.22)
+    timeSec >= 6.08 && timeSec <= 6.50
+      ? 1 - Math.abs((timeSec - 6.28) / 0.21)
       : 0;
 
-  // 2) Pre-Chorus -> Chorus explosion at 36.09s (1-beat blinding Paper White flash!)
+  // 2) Pre-Chorus -> Chorus explosion at 35.65s (1-beat blinding Paper White flash right into 壊せ!)
   const chorusFlash =
-    timeSec >= 35.72 && timeSec <= 36.38
-      ? timeSec < 36.09
-        ? smoothstep(35.72, 36.06, timeSec)
-        : 1 - smoothstep(36.09, 36.38, timeSec)
+    timeSec >= 35.34 && timeSec <= 35.96
+      ? timeSec < 35.65
+        ? smoothstep(35.34, 35.63, timeSec)
+        : 1 - smoothstep(35.65, 35.96, timeSec)
       : 0;
 
-  // 3) Chorus -> Outro dawn purification white iris/fade around 62.75-63.25s
+  // 3) Chorus -> Outro dawn purification white flash around 62.35-62.95s
   const outroFlash =
-    timeSec >= 62.62 && timeSec <= 63.25
-      ? timeSec < 62.9
-        ? smoothstep(62.62, 62.9, timeSec)
-        : 1 - smoothstep(62.9, 63.25, timeSec)
+    timeSec >= 62.35 && timeSec <= 62.95
+      ? timeSec < 62.60
+        ? smoothstep(62.35, 62.60, timeSec)
+        : 1 - smoothstep(62.60, 62.95, timeSec)
       : 0;
 
-  // 4) Subtle beat-hit color bar swipe at major chorus cuts (45.09, 48.09, 54.20, 57.20)
-  const swipeTriggers = [12.09, 24.09, 45.09, 48.09, 54.2, 57.2];
+  // 4) Crisp beat-hit color bar swipe at major section cuts
+  const swipeTriggers = [12.26, 24.25, 45.05, 48.00, 54.20, 57.10];
   let swipeP = 0;
   for (const st of swipeTriggers) {
     if (timeSec >= st - 0.08 && timeSec <= st + 0.16) {
@@ -60,23 +60,23 @@ export const GraphicOverlays: React.FC = () => {
     }
   }
 
-  // Title C04 (6.09-9.09s): "逆光メトロノーム"
+  // Title C04 (6.28-9.27s): "逆光メトロノーム"
   const mainTitleActive = cut.showTitle === "main";
-  const mainTitleT = clamp((timeSec - 6.09) / 0.45);
-  const mainTitleExit = smoothstep(8.75, 9.09, timeSec);
+  const mainTitleT = clamp((timeSec - 6.28) / 0.45);
+  const mainTitleExit = smoothstep(8.92, 9.27, timeSec);
 
-  // Subtitle C05 (9.09-12.09s): "BACKLIGHT METRONOME"
+  // Subtitle C05 (9.27-12.26s): "BACKLIGHT METRONOME"
   const subTitleActive = cut.showTitle === "subtitle";
-  const subTitleT = clamp((timeSec - 9.09) / 0.4);
-  const subTitleExit = smoothstep(11.75, 12.09, timeSec);
+  const subTitleT = clamp((timeSec - 9.27) / 0.4);
+  const subTitleExit = smoothstep(11.90, 12.26, timeSec);
 
-  // Chorus Break C17 (45.09-48.09s): Giant kinetic graphic typographic banner
+  // Chorus Break C17 (45.05-48.00s): Giant kinetic graphic typographic banner
   const breakActive = cut.showTitle === "break_banner";
-  const breakP = clamp((timeSec - 45.09) / 3.0);
+  const breakP = clamp((timeSec - 45.05) / 2.95);
 
-  // Finale End Title C24 (70.0-74.80s)
-  const endTitleVisible = timeSec >= 70.0;
-  const endTitleIn = easeOutCubic(clamp((timeSec - 70.0) / 0.7));
+  // Finale End Title C24 (71.6-75.20s — enters right as outro band drops at 71.95s -> final hit at 74.26s!)
+  const endTitleVisible = timeSec >= 71.5;
+  const endTitleIn = easeOutCubic(clamp((timeSec - 71.5) / 0.7));
   const finalSnap = timeSec >= TIMELINE.measured_final_click;
 
   return (
@@ -89,7 +89,7 @@ export const GraphicOverlays: React.FC = () => {
       }}
     >
       {/* Top & bottom minimalist calibration tick ruler (strictly 3-color graphic frame) */}
-      {timeSec < 70.0 && (
+      {timeSec < 71.5 && (
         <div
           style={{
             position: "absolute",
@@ -177,7 +177,7 @@ export const GraphicOverlays: React.FC = () => {
                 padding: "10px 28px",
                 borderLeft: `14px solid ${COLORS.red}`,
                 fontFeatureSettings: '"palt"',
-                transform: `translateY(${lerp(140, 0, easeOutExpo(mainTitleT))}px) translateX(${lerp(0, 26, (timeSec - 6.09) / 3.0)}px)`,
+                transform: `translateY(${lerp(140, 0, easeOutExpo(mainTitleT))}px) translateX(${lerp(0, 26, (timeSec - 6.28) / 3.0)}px)`,
               }}
             >
               逆光
@@ -196,7 +196,7 @@ export const GraphicOverlays: React.FC = () => {
                 padding: "10px 30px",
                 borderRight: `14px solid ${COLORS.red}`,
                 fontFeatureSettings: '"palt"',
-                transform: `translateY(${lerp(-140, 0, easeOutExpo(mainTitleT))}px) translateX(${lerp(0, -30, (timeSec - 6.09) / 3.0)}px)`,
+                transform: `translateY(${lerp(-140, 0, easeOutExpo(mainTitleT))}px) translateX(${lerp(0, -30, (timeSec - 6.28) / 3.0)}px)`,
               }}
             >
               メトロノーム

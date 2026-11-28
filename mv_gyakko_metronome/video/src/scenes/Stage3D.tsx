@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ThreeCanvas } from "@remotion/three";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -66,8 +66,116 @@ interface ShardDatum {
   rotSpeedX: number;
   rotSpeedY: number;
   scale: number;
-  colorPick: number; // 0 = white, 1 = ink, 2 = red
+  colorPick: number;
 }
+
+/**
+ * Custom GLSL Vertex Shader for organic 2D-in-3D anime animation:
+ * - Real 3D wind ripples across trench coat hem & outer hair strands
+ * - Face-shield mask keeps eyes/nose/mouth 100% undistorted
+ * - Foot-anchored breathing & beat/snap squash-and-stretch
+ * - Subtle 3D cylindrical relief so camera orbits show depth
+ */
+const ANIME_CHAR_VERT = /* glsl */ `
+  uniform float uTime;
+  uniform float uWindAmp;
+  uniform float uWindFreq;
+  uniform float uBreath;
+  uniform float uSquash;
+  uniform float uCurveDepth;
+  uniform float uIsCloseup;
+  varying vec2 vUv;
+
+  void main() {
+    vUv = uv;
+    vec3 pos = position;
+
+    // 1. Foot-anchored elastic squash-and-stretch + organic chest breathing
+    float yFromBottom = uv.y;
+    float breathWave = sin(uTime * 3.1) * uBreath * smoothstep(0.35, 0.78, uv.y) * (1.0 - smoothstep(0.82, 0.96, uv.y));
+    float stretchY = 1.0 + uSquash * 0.085 + breathWave;
+    float squashX = 1.0 - uSquash * 0.055 + breathWave * 0.35;
+
+    // Anchor Y scaling around bottom edge so feet stay grounded + gentle upper-body sway
+    float bottomY = -0.5;
+    pos.y = bottomY + (pos.y - bottomY) * stretchY;
+    pos.x *= squashX;
+    float upperSway = sin(uTime * 2.6) * 0.016 * smoothstep(0.10, 0.85, uv.y) * (1.0 - uIsCloseup * 0.65);
+    pos.x += upperSway;
+
+    // 2. Protect face region so facial expression stays razor-sharp
+    vec2 faceCenter = uIsCloseup > 0.5 ? vec2(0.5, 0.56) : vec2(0.5, 0.78);
+    vec2 faceRad = uIsCloseup > 0.5 ? vec2(0.22, 0.24) : vec2(0.16, 0.14);
+    float faceDist = length((uv - faceCenter) / faceRad);
+    float faceFree = smoothstep(0.75, 1.35, faceDist);
+
+    // 3. Organic 3D cloth billow on coat hem & outer hair tips
+    float lowerCoat = (1.0 - smoothstep(0.18, 0.62, uv.y)) * (1.0 - uIsCloseup * 0.7);
+    float outerEdge = smoothstep(0.12, 0.44, abs(uv.x - 0.5));
+    float flutterWeight = clamp(lowerCoat * 0.95 + outerEdge * 0.55, 0.0, 1.0) * faceFree;
+
+    float phase = uTime * uWindFreq - uv.x * 5.2 + uv.y * 4.4;
+    float wave1 = sin(phase);
+    float wave2 = cos(phase * 1.63 + 1.1) * 0.45;
+    float combined = wave1 + wave2;
+
+    pos.x += combined * uWindAmp * 0.032 * flutterWeight;
+    pos.y += cos(phase * 0.85) * uWindAmp * 0.012 * lowerCoat * faceFree;
+    pos.z += combined * uWindAmp * 0.055 * flutterWeight;
+
+    // 4. Subtle 3D cylindrical volume so orbiting camera feels real spatial presence
+    float cx = clamp((uv.x - 0.5) * 2.0, -1.0, 1.0);
+    pos.z += cos(cx * 1.5708) * uCurveDepth;
+
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+  }
+`;
+
+/**
+ * Custom GLSL Fragment Shader for cohesive 3D Backlight ("逆光") integration:
+ * - Samples alpha neighbors to detect outer contour & paint dynamic backlight rim light
+ * - Strictly honors our 3-color palette (#0B1026 / #F4F5F0 / #FF3333)
+ * - Supports silhouette / afterimage tint mode for anime smear trails
+ */
+const ANIME_CHAR_FRAG = /* glsl */ `
+  uniform sampler2D uMap;
+  uniform vec3 uTint;
+  uniform vec3 uRimColor;
+  uniform float uRimStrength;
+  uniform float uOpacity;
+  uniform float uGhostMode;
+  uniform vec2 uRimDir;
+  varying vec2 vUv;
+
+  void main() {
+    vec4 tex = texture2D(uMap, vUv);
+    if (tex.a < 0.06) discard;
+
+    // Ghost / anime afterimage smear pass
+    if (uGhostMode > 0.5) {
+      gl_FragColor = vec4(uTint, tex.a * uOpacity);
+      #include <colorspace_fragment>
+      return;
+    }
+
+    vec3 col = tex.rgb * uTint;
+
+    // Directional backlight rim light via alpha edge detection (true "逆光" rim!)
+    if (uRimStrength > 0.01) {
+      vec2 stepUv = uRimDir * 0.0085;
+      float aDir1 = texture2D(uMap, clamp(vUv + stepUv, 0.0, 1.0)).a;
+      float aDir2 = texture2D(uMap, clamp(vUv + stepUv * 2.0, 0.0, 1.0)).a;
+      float aUp   = texture2D(uMap, clamp(vUv + vec2(0.0, 0.010), 0.0, 1.0)).a;
+      float edge = clamp((1.0 - min(aDir1, aDir2)) * 0.85 + (1.0 - aUp) * 0.35, 0.0, 1.0);
+      // Sharpen rim to crisp cel-anime graphic edge
+      float rimMask = smoothstep(0.28, 0.72, edge) * smoothstep(0.25, 0.95, tex.a);
+      col = mix(col, uRimColor, rimMask * uRimStrength);
+    }
+
+    gl_FragColor = vec4(col, tex.a * uOpacity);
+    #include <colorspace_fragment>
+  }
+`;
 
 function usePreloadedTextures(): LoadedTextures | null {
   const [handle] = useState(() => delayRender("Loading 3D textures"));
@@ -134,6 +242,102 @@ function usePreloadedTextures(): LoadedTextures | null {
   return loaded;
 }
 
+/** Subdivided shader-animated character plane (kills flat "cardboard cutout" feel) */
+const AnimeCharacterMesh: React.FC<{
+  tex: THREE.Texture;
+  width: number;
+  height: number;
+  timeSec: number;
+  windAmp: number;
+  windFreq: number;
+  breath: number;
+  squash: number;
+  curveDepth: number;
+  isCloseup: boolean;
+  tint: string;
+  rimColor: string;
+  rimStrength: number;
+  rimDir: [number, number];
+  opacity: number;
+  ghostMode?: boolean;
+  renderOrder?: number;
+}> = ({
+  tex,
+  width,
+  height,
+  timeSec,
+  windAmp,
+  windFreq,
+  breath,
+  squash,
+  curveDepth,
+  isCloseup,
+  tint,
+  rimColor,
+  rimStrength,
+  rimDir,
+  opacity,
+  ghostMode = false,
+  renderOrder = 5,
+}) => {
+  const matRef = useRef<THREE.ShaderMaterial>(null);
+
+  const uniforms = useMemo(
+    () => ({
+      uMap: { value: tex },
+      uTime: { value: timeSec },
+      uWindAmp: { value: windAmp },
+      uWindFreq: { value: windFreq },
+      uBreath: { value: breath },
+      uSquash: { value: squash },
+      uCurveDepth: { value: curveDepth },
+      uIsCloseup: { value: isCloseup ? 1 : 0 },
+      uTint: { value: new THREE.Color(tint) },
+      uRimColor: { value: new THREE.Color(rimColor) },
+      uRimStrength: { value: rimStrength },
+      uOpacity: { value: opacity },
+      uGhostMode: { value: ghostMode ? 1 : 0 },
+      uRimDir: { value: new THREE.Vector2(rimDir[0], rimDir[1]) },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  // Deterministically update uniforms synchronously every frame
+  if (matRef.current) {
+    const u = matRef.current.uniforms;
+    u.uMap.value = tex;
+    u.uTime.value = timeSec;
+    u.uWindAmp.value = windAmp;
+    u.uWindFreq.value = windFreq;
+    u.uBreath.value = breath;
+    u.uSquash.value = squash;
+    u.uCurveDepth.value = curveDepth;
+    u.uIsCloseup.value = isCloseup ? 1 : 0;
+    (u.uTint.value as THREE.Color).set(tint);
+    (u.uRimColor.value as THREE.Color).set(rimColor);
+    u.uRimStrength.value = rimStrength;
+    u.uOpacity.value = opacity;
+    u.uGhostMode.value = ghostMode ? 1 : 0;
+    (u.uRimDir.value as THREE.Vector2).set(rimDir[0], rimDir[1]);
+  }
+
+  return (
+    <mesh scale={[width, height, 1]} renderOrder={renderOrder}>
+      <planeGeometry args={[1, 1, 28, 40]} />
+      <shaderMaterial
+        ref={matRef}
+        vertexShader={ANIME_CHAR_VERT}
+        fragmentShader={ANIME_CHAR_FRAG}
+        uniforms={uniforms}
+        transparent
+        depthWrite={false}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
+  );
+};
+
 /** Deterministic camera rig driven 100% by timeSec & cut */
 const CameraRig: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSec, cut }) => {
   const { camera } = useThree();
@@ -153,7 +357,6 @@ const CameraRig: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSec, cut })
 
   switch (cut.camera) {
     case "click_zoom": {
-      // Snap closer on each measured intro click
       const stepZoom = intro.clickCount * 0.65;
       z = 12.2 - stepZoom - p * 0.8;
       x = Math.sin(intro.clickCount * 1.4) * 0.45;
@@ -235,7 +438,6 @@ const CameraRig: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSec, cut })
       break;
     }
     case "handheld_crack": {
-      // Deterministic camera shake via trig harmonics (no Math.random!)
       const shakeX = Math.sin(timeSec * 23.0) * 0.14 + Math.cos(timeSec * 37.0) * 0.08;
       const shakeY = Math.cos(timeSec * 29.0) * 0.11;
       x = lerp(0.9, -0.9, p) + shakeX;
@@ -349,7 +551,7 @@ const CameraRig: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSec, cut })
     }
     case "outro_final_snap": {
       const snap = smoothstep(TIMELINE.measured_final_click - 0.12, TIMELINE.measured_final_click, timeSec);
-      z = lerp(11.8, 12.6, easeOutCubic(p)) - snap * 0.45;
+      z = lerp(11.8, 12.6, easeOutCubic(p)) - snap * 0.5;
       x = lerp(-0.8, 0, smoothstep(0, 0.55, p));
       y = lerp(0.45, 0.0, smoothstep(0, 0.55, p));
       fov = lerp(45, 42, p);
@@ -366,18 +568,15 @@ const CameraRig: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSec, cut })
   return null;
 };
 
-/** Form 1: Glass Cage + Rigid Clicking Metronome Pendulum (0.00-6.09s) */
+/** Form 1: Glass Cage + Rigid Clicking Metronome Pendulum (0.00-6.28s) */
 const CagePendulumMotif: React.FC<{ timeSec: number }> = ({ timeSec }) => {
   const intro = getIntroClickState(timeSec);
   const ang = intro.pendulumAngle;
   const flash = intro.clickPulse;
-
-  // Frame bars forming a sleek 3D glass prism metronome enclosure
-  const cageAlpha = timeSec > 5.7 ? clamp(1 - (timeSec - 5.7) / 0.35) : 1;
+  const cageAlpha = timeSec > 5.9 ? clamp(1 - (timeSec - 5.9) / 0.35) : 1;
 
   return (
     <group position={[0, -0.1, 0]}>
-      {/* Outer 3D rectangular prism cage frame */}
       {[
         [-3.4, 0, 1.4, 0.08, 7.6, 0.08],
         [3.4, 0, 1.4, 0.08, 7.6, 0.08],
@@ -392,7 +591,6 @@ const CagePendulumMotif: React.FC<{ timeSec: number }> = ({ timeSec }) => {
         </mesh>
       ))}
 
-      {/* Calibration arc ticks behind pendulum */}
       {Array.from({ length: 13 }).map((_, i) => {
         const a = ((i - 6) / 6) * 0.85;
         const r = 4.6;
@@ -409,30 +607,24 @@ const CagePendulumMotif: React.FC<{ timeSec: number }> = ({ timeSec }) => {
         );
       })}
 
-      {/* Center vertical reference hairline */}
       <mesh position={[0, 0.4, -0.9]}>
         <boxGeometry args={[0.025, 7.8, 0.02]} />
         <meshBasicMaterial color={COLORS.white} transparent opacity={0.28} />
       </mesh>
 
-      {/* THE RED METRONOME PENDULUM ROD & WEIGHT pivoting from bottom */}
       <group position={[0, -3.5, 1.9]} rotation={[0, 0, -ang]}>
-        {/* Main red rod */}
         <mesh position={[0, 4.1, 0]}>
           <boxGeometry args={[0.11 + flash * 0.05, 8.2, 0.11]} />
           <meshBasicMaterial color={COLORS.red} />
         </mesh>
-        {/* Sliding metronome trapezoid weight */}
         <mesh position={[0, 4.9, 0.05]} rotation={[0, 0, Math.PI]}>
           <coneGeometry args={[0.52, 0.95, 4]} />
           <meshBasicMaterial color={COLORS.red} />
         </mesh>
-        {/* Crisp white core highlight on weight */}
         <mesh position={[0, 4.9, 0.12]} rotation={[0, 0, Math.PI]}>
           <coneGeometry args={[0.22, 0.42, 4]} />
           <meshBasicMaterial color={COLORS.white} />
         </mesh>
-        {/* Pivot base hub */}
         <mesh position={[0, 0, 0]}>
           <cylinderGeometry args={[0.38, 0.38, 0.25, 24]} />
           <meshBasicMaterial color={COLORS.white} />
@@ -442,27 +634,23 @@ const CagePendulumMotif: React.FC<{ timeSec: number }> = ({ timeSec }) => {
   );
 };
 
-/** Form 2: Elevated Midnight Platform, Infinite Overhead Catenary Gates & Red Laser Rulers (6.09-24.09s) */
+/** Form 2: Elevated Midnight Platform, Infinite Overhead Catenary Gates & Red Laser Rulers (6.28-24.25s) */
 const RailRulersMotif: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSec, cut }) => {
   const beat = getBeatInfo(timeSec);
   const speed = cut.section === "intro_band" ? 18 : 11;
   const zOffset = (timeSec * speed) % 8;
 
-  // Background pendulum angle ticking lazily or on beat
   const secondAngle =
     cut.id === "C09"
-      ? // Delayed lagging second hand for "遅れた秒針 胸に刺さる"
-        -(Math.floor(beat.rawBeat) * 0.22 + easeOutExpo(beat.beatFrac) * 0.22)
+      ? -(Math.floor(beat.rawBeat) * 0.22 + easeOutExpo(beat.beatFrac) * 0.22)
       : Math.sin(beat.rawBeat * Math.PI * 0.5) * 0.42;
 
   return (
     <group>
-      {/* Elevated platform floor slab */}
       <mesh position={[0, -3.15, -14]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[18, 60]} />
         <meshBasicMaterial color={COLORS.ink} />
       </mesh>
-      {/* Crisp white platform edge safety rails */}
       <mesh position={[-4.8, -3.12, -14]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[0.18, 60]} />
         <meshBasicMaterial color={COLORS.white} />
@@ -471,19 +659,16 @@ const RailRulersMotif: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSec, 
         <planeGeometry args={[0.18, 60]} />
         <meshBasicMaterial color={COLORS.white} />
       </mesh>
-      {/* Center red tracking guideline */}
       <mesh position={[0, -3.11, -14]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[0.1 + beat.pulse * 0.08, 60]} />
         <meshBasicMaterial color={COLORS.red} />
       </mesh>
 
-      {/* Infinite repeating overhead catenary gates + floor red ruler ticks */}
       {Array.from({ length: 12 }).map((_, i) => {
         const z = 8 - i * 4.5 + (zOffset % 4.5);
         const highlight = i % 2 === 0;
         return (
           <group key={i} position={[0, 0, z]}>
-            {/* Left & right vertical pillars */}
             <mesh position={[-5.4, 0.8, 0]}>
               <boxGeometry args={[0.18, 8.0, 0.18]} />
               <meshBasicMaterial color={COLORS.white} transparent opacity={0.45} />
@@ -492,12 +677,10 @@ const RailRulersMotif: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSec, 
               <boxGeometry args={[0.18, 8.0, 0.18]} />
               <meshBasicMaterial color={COLORS.white} transparent opacity={0.45} />
             </mesh>
-            {/* Overhead beam */}
             <mesh position={[0, 4.7, 0]}>
               <boxGeometry args={[11.0, 0.14, 0.18]} />
               <meshBasicMaterial color={highlight ? COLORS.red : COLORS.white} transparent opacity={0.7} />
             </mesh>
-            {/* Floor red laser calibration ruler slicing across platform */}
             <mesh position={[0, -3.09, 0]}>
               <boxGeometry args={[12.0, 0.05, highlight ? 0.14 : 0.06]} />
               <meshBasicMaterial color={COLORS.red} transparent opacity={highlight ? 0.9 : 0.45} />
@@ -506,7 +689,7 @@ const RailRulersMotif: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSec, 
         );
       })}
 
-      {/* Giant floating red calibration ring + second hand behind character */}
+      {/* Backlight glow halo + giant floating second-hand ring behind character */}
       <group position={[0, 0.6, -9.5]}>
         <mesh rotation={[0, 0, timeSec * 0.25]}>
           <torusGeometry args={[5.2, 0.055, 8, 64]} />
@@ -520,7 +703,6 @@ const RailRulersMotif: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSec, 
         </group>
       </group>
 
-      {/* Extra razor-sharp horizontal red ruler blades in C08 ("赤い目盛りが 足元を切る") */}
       {cut.id === "C08" &&
         [-2.2, -1.1, 0.0, 1.2, 2.3].map((yy, idx) => (
           <mesh
@@ -536,18 +718,15 @@ const RailRulersMotif: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSec, 
   );
 };
 
-/** Form 3: 3 Spinning Tilted Clock Rings + Cracking Glass + Grabbing Red Needle (24.09-36.09s) */
+/** Form 3: 3 Spinning Tilted Clock Rings + Cracking Glass + Grabbing Red Needle (24.25-35.65s) */
 const CrackingRingsMotif: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSec, cut }) => {
   const beat = getBeatInfo(timeSec);
-  const preProgress = clamp((timeSec - 24.09) / 12.0);
+  const preProgress = clamp((timeSec - 24.25) / 11.4);
   const speedBoost = 1 + preProgress * 3.8;
-
-  // Approaching giant needle for C12 ("今ここで 針を掴んで")
-  const grabP = cut.id === "C12" ? clamp((timeSec - 29.85) / 2.95) : cut.id === "C13" ? 1 : 0;
+  const grabP = cut.id === "C12" ? clamp((timeSec - 29.9) / 3.0) : cut.id === "C13" ? 1 : 0;
 
   return (
     <group>
-      {/* 3 giant concentric 3D clock rings spinning in opposing planes */}
       {[
         { r: 5.0, rx: 0.35 + preProgress * 0.5, ry: timeSec * 0.7 * speedBoost, rz: 0.2, col: COLORS.white, ticks: 24 },
         { r: 6.8, rx: -0.45, ry: -timeSec * 0.55 * speedBoost, rz: -0.35, col: COLORS.red, ticks: 36 },
@@ -574,7 +753,6 @@ const CrackingRingsMotif: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSe
         </group>
       ))}
 
-      {/* Foreground cracking red/white glass fracture lines (C11-C13) */}
       {(cut.id === "C11" || cut.id === "C12" || cut.id === "C13") && (
         <group position={[0, 0, 3.2]}>
           {[
@@ -584,7 +762,7 @@ const CrackingRingsMotif: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSe
             [2.6, 1.9, -0.28, 5.2],
             [0.2, 0.4, 0.85, 8.4],
           ].map(([cx, cy, rz, len], i) => {
-            const reveal = smoothstep(27.2 + i * 0.45, 27.6 + i * 0.45, timeSec);
+            const reveal = smoothstep(27.3 + i * 0.45, 27.7 + i * 0.45, timeSec);
             return (
               <mesh key={i} position={[cx, cy, 0]} rotation={[0, 0, rz]} scale={[reveal, 1, 1]}>
                 <boxGeometry args={[len, i === 4 ? 0.075 : 0.04, 0.02]} />
@@ -595,18 +773,16 @@ const CrackingRingsMotif: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSe
         </group>
       )}
 
-      {/* Giant crimson metronome needle framing cleanly to the right for Minato to GRAB in C12 & C13 */}
+      {/* Giant crimson needle framed right beside Minato's grabbing hand */}
       <group
         position={[lerp(3.5, 2.35, grabP), -3.2, cut.id === "C12" || cut.id === "C13" ? -0.4 : -2.2]}
         rotation={[
           0,
           0,
-          cut.id === "C12" && timeSec >= 31.25
-            ? // Caught & held tight with vibration!
-              0.18 + Math.sin(timeSec * 55) * 0.025
+          cut.id === "C12" && timeSec >= 31.35
+            ? 0.18 + Math.sin(timeSec * 55) * 0.025
             : cut.id === "C13"
-              ? // Swung dramatically wide!
-                lerp(0.18, -1.25, easeInOutCubic(clamp((timeSec - 32.8) / 2.8)))
+              ? lerp(0.18, -1.25, easeInOutCubic(clamp((timeSec - 32.9) / 2.6)))
               : -0.22 + Math.sin(beat.rawBeat * Math.PI) * 0.36,
         ]}
       >
@@ -623,20 +799,19 @@ const CrackingRingsMotif: React.FC<{ timeSec: number; cut: CutDef }> = ({ timeSe
   );
 };
 
-/** Form 4: Exploding Shattered Triangular Shards + Sweeping Baton Light Arcs + Speed Tunnel (36.09-62.90s) */
+/** Form 4: Exploding Shattered Triangular Shards + Sweeping Baton Light Arcs + Speed Tunnel (35.65-62.60s) */
 const ShatteredArcMotif: React.FC<{ timeSec: number; cut: CutDef; shards: ShardDatum[] }> = ({
   timeSec,
   cut,
   shards,
 }) => {
   const beat = getBeatInfo(timeSec);
-  const chorusT = Math.max(0, timeSec - 36.09);
+  const chorusT = Math.max(0, timeSec - 35.65);
   const isWhiteBg = cut.palette === "chorus_white";
   const zSpeed = (chorusT * 26) % 7;
 
   return (
     <group>
-      {/* 1. High-speed 3D octagonal/rectangular speed gates rushing past camera */}
       {Array.from({ length: 10 }).map((_, i) => {
         const z = 10 - i * 5.2 + (zSpeed % 5.2);
         const rotZ = i * 0.14 + chorusT * 0.35;
@@ -657,7 +832,7 @@ const ShatteredArcMotif: React.FC<{ timeSec: number; cut: CutDef; shards: ShardD
         );
       })}
 
-      {/* 2. GIANT SWEEPING CONDUCTOR BATON ARCS / WINGS OF LIGHT (Transformed Metronome Needle!) */}
+      {/* Giant sweeping conductor baton arcs framing behind Minato */}
       {[0, 1, 2].map((ri) => {
         const radius = 4.2 + ri * 1.65 + beat.pulse * 0.35;
         const spin = chorusT * (1.8 + ri * 0.65) * (ri % 2 === 0 ? 1 : -1);
@@ -674,12 +849,10 @@ const ShatteredArcMotif: React.FC<{ timeSec: number; cut: CutDef; shards: ShardD
             position={[0, 0.1, -5.6 - ri * 1.8]}
             rotation={[0.32 + ri * 0.22, chorusT * 0.45 * (ri % 2 === 0 ? 1 : -1), spin]}
           >
-            {/* Sweeping 140-degree graphic ribbon arc framing behind character */}
             <mesh>
               <torusGeometry args={[radius, 0.2 - ri * 0.03 + beat.pulse * 0.06, 6, 48, Math.PI * 0.85]} />
               <meshBasicMaterial color={arcColor} />
             </mesh>
-            {/* Accent tip needle riding the arc */}
             <mesh position={[radius, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
               <coneGeometry args={[0.28, 0.95, 3]} />
               <meshBasicMaterial color={isWhiteBg ? COLORS.ink : COLORS.white} />
@@ -688,9 +861,8 @@ const ShatteredArcMotif: React.FC<{ timeSec: number; cut: CutDef; shards: ShardD
         );
       })}
 
-      {/* 3. 72 Deterministic Shattered Glass Triangular Shards exploding & swirling in 3D */}
+      {/* 72 Deterministic Shattered Glass Triangular Shards */}
       {shards.map((sh, i) => {
-        // Burst outward sharply on chorus start, then keep streaming past in Z loop
         const burst = easeOutExpo(clamp(chorusT / 1.4));
         const loopZ = ((sh.baseZ + chorusT * 14 + i * 0.7) % 28) - 26;
         const px = sh.baseX * (0.55 + burst * 1.15) + sh.dirX * Math.sin(chorusT * 1.2 + i) * 1.6;
@@ -718,26 +890,41 @@ const ShatteredArcMotif: React.FC<{ timeSec: number; cut: CutDef; shards: ShardD
           </mesh>
         );
       })}
+
+      {/* Foreground 3D speed-streak depth particles sweeping past outer viewport */}
+      {Array.from({ length: 8 }).map((_, i) => {
+        const side = i % 2 === 0 ? -1 : 1;
+        const laneX = side * (4.4 + (i % 4) * 1.1);
+        const laneY = ((i * 1.37) % 5.4) - 2.7;
+        const streakZ = ((chorusT * 34 + i * 4.5) % 16) - 6;
+        return (
+          <mesh key={i} position={[laneX, laneY, streakZ]} renderOrder={10}>
+            <boxGeometry args={[0.045, 0.045, 3.6]} />
+            <meshBasicMaterial
+              color={isWhiteBg ? COLORS.red : COLORS.white}
+              transparent
+              opacity={0.75}
+            />
+          </mesh>
+        );
+      })}
     </group>
   );
 };
 
-/** Form 5: Luminous Dawn Horizon Arc rising into ONE solitary vertical Red Metronome Needle (62.90-74.80s) */
+/** Form 5: Dawn Horizon Arc rising into ONE solitary vertical Red Metronome Needle (62.60-75.20s) */
 const DawnHorizonNeedleMotif: React.FC<{ timeSec: number }> = ({ timeSec }) => {
-  const outroT = clamp((timeSec - 62.9) / 11.9);
-  const finalClick = TIMELINE.measured_final_click; // 74.308s
+  const outroT = clamp((timeSec - 62.6) / 12.6);
+  const finalClick = TIMELINE.measured_final_click; // 74.26s
   const snapProgress = smoothstep(finalClick - 0.14, finalClick, timeSec);
-  const clickRipple = timeSec >= finalClick ? Math.exp(-(timeSec - finalClick) * 5.0) : 0;
+  const clickRipple = timeSec >= finalClick ? Math.exp(-(timeSec - finalClick) * 4.5) : 0;
 
-  // Sweeping red horizon arc fades cleanly into the single rising vertical needle
-  const arcFade = 1 - smoothstep(0.45, 0.75, outroT);
-  const needleRise = easeInOutCubic(smoothstep(0.32, 0.88, outroT));
-  // Needle gently tilts slightly until finalClick, then snaps dead vertical (0 rad)
+  const arcFade = 1 - smoothstep(0.55, 0.80, outroT);
+  const needleRise = easeInOutCubic(smoothstep(0.36, 0.88, outroT));
   const needleAngle = lerp(0.14 * (1 - needleRise) + 0.04 * (1 - snapProgress), 0, snapProgress);
 
   return (
     <group>
-      {/* Calm expansive sweeping red horizon arc */}
       {arcFade > 0.01 && (
         <group position={[0, -2.0, -4.5]} rotation={[0.25, 0, lerp(-0.25, 0.12, outroT)]}>
           <mesh>
@@ -747,11 +934,10 @@ const DawnHorizonNeedleMotif: React.FC<{ timeSec: number }> = ({ timeSec }) => {
         </group>
       )}
 
-      {/* Minimalist calibration ticks reappearing delicately in the white sky */}
       {Array.from({ length: 9 }).map((_, i) => {
         const a = ((i - 4) / 4) * 0.6;
         const r = 4.6;
-        const op = smoothstep(0.48, 0.72, outroT) * 0.55;
+        const op = smoothstep(0.55, 0.78, outroT) * 0.55;
         return (
           <mesh
             key={i}
@@ -764,13 +950,12 @@ const DawnHorizonNeedleMotif: React.FC<{ timeSec: number }> = ({ timeSec }) => {
         );
       })}
 
-      {/* THE SOLITARY VERTICAL RED NEEDLE — echoes Cut 1, ready to replay! */}
       <group
         position={[0, lerp(-5.5, -3.3, needleRise), 1.0]}
         rotation={[0, 0, needleAngle]}
       >
         <mesh position={[0, 3.8, 0]}>
-          <boxGeometry args={[0.10 + clickRipple * 0.06, 7.6, 0.1]} />
+          <boxGeometry args={[0.10 + clickRipple * 0.07, 7.6, 0.1]} />
           <meshBasicMaterial color={COLORS.red} />
         </mesh>
         <mesh position={[0, 4.7, 0.06]} rotation={[0, 0, Math.PI]}>
@@ -783,10 +968,9 @@ const DawnHorizonNeedleMotif: React.FC<{ timeSec: number }> = ({ timeSec }) => {
         </mesh>
       </group>
 
-      {/* Concentric ripple ring expanding on the exact final click 74.308s! */}
       {timeSec >= finalClick - 0.02 && (
         <mesh position={[0, 1.4, 0.6]} scale={1 + (timeSec - finalClick) * 14}>
-          <ringGeometry args={[0.45, 0.52, 48]} />
+          <ringGeometry args={[0.45, 0.54, 48]} />
           <meshBasicMaterial color={COLORS.red} transparent opacity={clickRipple} side={THREE.DoubleSide} />
         </mesh>
       )}
@@ -794,7 +978,13 @@ const DawnHorizonNeedleMotif: React.FC<{ timeSec: number }> = ({ timeSec }) => {
   );
 };
 
-/** 3D-placed character plane with real code-driven eye/mouth/arm sprite swaps & beat physics */
+/**
+ * 3D-integrated organic shader character rig:
+ * - Fluid wind/cloth/hair shader deformation (no rigid cardboard feel)
+ * - Dynamic 逆光 backlight rim lighting
+ * - Foot-grounded contact shadow on platform cuts
+ * - Multi-layer staggered anime motion afterimage smears in Chorus & action peaks
+ */
 const CharacterLayer3D: React.FC<{
   timeSec: number;
   cut: CutDef;
@@ -806,10 +996,8 @@ const CharacterLayer3D: React.FC<{
   const cutDur = Math.max(0.001, cut.end - cut.start);
   const p = clamp((timeSec - cut.start) / cutDur);
 
-  // Determine exact sprite key (eye, mouth, and arm deltas driven by timeline!)
   const isSingingMouthOpen =
-    activeLine !== null && Math.floor((timeSec - activeLine.start) / 0.19) % 2 === 0;
-  // Natural periodic eye blink (~0.14s every 3.4s when not singing intensely)
+    activeLine !== null && Math.floor((timeSec - activeLine.start) / 0.185) % 2 === 0;
   const isBlinking = !activeLine && (timeSec % 3.4) > 3.24;
 
   let spriteKey: SpriteKey = "stand_base";
@@ -820,199 +1008,277 @@ const CharacterLayer3D: React.FC<{
   let rotZ = 0;
   let opacity = 1;
   let tint = "#FFFFFF";
-  let showGhost = false;
+  let windAmp = 1.0;
+  let windFreq = 4.5;
+  let breath = 0.016;
+  let squash = beat.pulse * 0.22;
+  let isCloseup = false;
+  let trailCount = 0;
+  let trailDir: [number, number] = [-0.28, -0.05];
+  let showGroundShadow = false;
 
   switch (cut.char) {
     case "intro_silhouette": {
       spriteKey = "closeup_closed";
+      isCloseup = true;
       height = 6.2;
       posY = -0.15;
       posZ = -1.2;
-      // Appears dimly on click flashes in dark silhouette vibe
       opacity = 0.22 + intro.clickPulse * 0.55;
       tint = intro.clickCount >= 3 ? "#F4F5F0" : "#8FA0D8";
+      windAmp = 0.4;
+      squash = intro.clickPulse * 0.3;
       break;
     }
     case "intro_eye_flash": {
-      const eyesSnapped = timeSec >= 4.58;
+      const eyesSnapped = timeSec >= 4.78;
       spriteKey = eyesSnapped ? "closeup_open" : "closeup_closed";
-      height = eyesSnapped ? 6.8 + beat.pulse * 0.25 : 6.3;
+      isCloseup = true;
+      const snapKick = eyesSnapped ? Math.exp(-Math.max(0, timeSec - 4.78) * 10) : 0;
+      height = eyesSnapped ? 6.8 + snapKick * 0.45 : 6.3;
       posY = -0.1;
       posZ = -0.6;
-      opacity = 0.85 + beat.pulse * 0.15;
-      rotZ = eyesSnapped ? (beat.beatIndex % 2 === 0 ? 0.02 : -0.02) * beat.pulse : 0;
+      opacity = 0.88 + beat.pulse * 0.12;
+      windAmp = eyesSnapped ? 1.5 : 0.6;
+      windFreq = 7.2;
+      squash = snapKick * 0.75 + beat.pulse * 0.2;
       break;
     }
     case "stand_center": {
       spriteKey = isBlinking ? "stand_blink" : "stand_base";
       height = 7.4;
       posX = 0;
-      posY = -0.3 + Math.sin(timeSec * 2.2) * 0.06 + beat.pulse * 0.08;
-      rotZ = Math.sin(timeSec * 1.5) * 0.015;
+      posY = -0.32;
+      windAmp = 1.35;
+      windFreq = 5.6;
+      showGroundShadow = true;
       break;
     }
     case "stand_right": {
       spriteKey = isSingingMouthOpen ? "stand_sing" : isBlinking ? "stand_blink" : "stand_base";
       height = 7.6;
-      posX = lerp(2.1, 2.5, p);
-      posY = -0.35 + beat.pulse * 0.09;
-      rotZ = Math.sin(timeSec * 1.8) * 0.018;
+      posX = lerp(2.1, 2.45, p);
+      posY = -0.34;
+      windAmp = 1.45;
+      windFreq = 5.4;
+      showGroundShadow = true;
       break;
     }
     case "stand_left": {
       spriteKey = isSingingMouthOpen ? "stand_sing" : isBlinking ? "stand_blink" : "stand_base";
       height = 7.8;
-      posX = lerp(-2.2, -1.8, p);
-      posY = -0.3 + beat.pulse * 0.09;
-      rotZ = -Math.sin(timeSec * 1.8) * 0.018;
+      posX = lerp(-2.2, -1.85, p);
+      posY = -0.32;
+      windAmp = 1.5;
+      windFreq = 5.8;
+      showGroundShadow = true;
       break;
     }
     case "stand_low_focus": {
       spriteKey = isSingingMouthOpen ? "stand_sing" : "stand_base";
       height = 8.4;
       posX = lerp(-0.5, 0.7, p);
-      posY = -0.7 + beat.pulse * 0.1;
-      rotZ = -0.03;
+      posY = -0.68;
+      rotZ = -0.025;
+      windAmp = 1.7;
+      windFreq = 6.5;
+      showGroundShadow = true;
       break;
     }
     case "closeup_snap": {
-      const snapped = timeSec >= 22.65;
+      const snapped = timeSec >= 22.75;
       spriteKey = snapped ? "closeup_open" : "closeup_closed";
-      height = snapped ? 6.9 + beat.pulse * 0.25 : 6.4;
+      isCloseup = true;
+      const snapKick = snapped ? Math.exp(-Math.max(0, timeSec - 22.75) * 9) : 0;
+      height = snapped ? 6.9 + snapKick * 0.45 : 6.4;
       posX = -1.2;
       posY = 0.1;
-      rotZ = snapped ? -0.025 : 0.01;
+      windAmp = snapped ? 1.4 : 0.65;
+      windFreq = 6.8;
+      squash = snapKick * 0.8 + beat.pulse * 0.22;
       break;
     }
     case "reach_ready": {
-      spriteKey = isSingingMouthOpen ? "reach_grab" : "reach_down";
-      // Keep calm reach_down in C10-C11, only subtle tension mouth/arm twitch on C11 peak
-      spriteKey = cut.id === "C11" && timeSec > 28.8 && isSingingMouthOpen ? "reach_grab" : "reach_down";
+      spriteKey = cut.id === "C11" && timeSec > 28.9 && isSingingMouthOpen ? "reach_grab" : "reach_down";
       height = 7.9;
       posX = cut.id === "C10" ? 0.5 : -0.6;
-      posY = -0.45 + beat.pulse * 0.12;
-      rotZ = Math.sin(timeSec * 2.5) * 0.025;
+      posY = -0.45;
+      windAmp = 1.85;
+      windFreq = 7.2;
+      squash = beat.pulse * 0.35;
       break;
     }
     case "reach_to_grab": {
-      // Arm shoots upward to GRAB the red needle right at 31.30s ("針を掴んで")!
-      const grabbed = timeSec >= 31.25;
+      const grabbed = timeSec >= 31.35;
       spriteKey = grabbed ? "reach_grab" : "reach_down";
-      height = grabbed ? 8.3 + beat.pulse * 0.22 : 7.8;
-      posX = grabbed ? -0.4 : -0.8;
-      posY = grabbed ? -0.3 : -0.55;
-      rotZ = grabbed ? -0.03 : 0.02;
-      showGhost = grabbed;
+      const snapKick = grabbed ? Math.exp(-Math.max(0, timeSec - 31.35) * 8.5) : 0;
+      height = grabbed ? 8.3 + snapKick * 0.5 : 7.8;
+      posX = grabbed ? lerp(-0.8, -0.35, easeOutExpo(clamp((timeSec - 31.35) / 0.35))) : -0.8;
+      posY = grabbed ? -0.32 : -0.55;
+      windAmp = grabbed ? 2.4 : 1.7;
+      windFreq = 8.4;
+      squash = snapKick * 1.1 + beat.pulse * 0.32;
+      trailCount = grabbed ? 2 : 0;
+      trailDir = [-0.25, -0.14];
       break;
     }
     case "grab_to_closeup": {
-      // Transition from reach_grab to blazing closeup_open right on "振り抜くよ" (34.4s)
-      const isClose = timeSec >= 34.35;
+      const isClose = timeSec >= 34.45;
       spriteKey = isClose ? "closeup_open" : "reach_grab";
-      height = isClose ? lerp(6.8, 8.6, clamp((timeSec - 34.35) / 1.4)) : 8.2;
+      isCloseup = isClose;
+      const snapKick = isClose ? Math.exp(-Math.max(0, timeSec - 34.45) * 9) : 0;
+      height = isClose ? lerp(6.8, 8.8, clamp((timeSec - 34.45) / 1.15)) : 8.2;
       posX = isClose ? 0 : -0.3;
       posY = isClose ? 0.1 : -0.35;
-      showGhost = true;
+      windAmp = 2.6;
+      windFreq = 9.2;
+      squash = snapKick * 1.1 + beat.pulse * 0.4;
+      trailCount = 2;
+      trailDir = [-0.22, -0.06];
       break;
     }
     case "chorus_slash_hero": {
-      spriteKey = beat.beatInBar === 3 ? "chorus_run2" : "chorus_slash";
-      height = 7.8 + beat.pulse * 0.35;
-      posX = cut.id === "C14" ? lerp(1.9, 1.3, p) : lerp(-1.4, -0.7, p);
-      posY = -0.2 + beat.pulse * 0.22;
-      rotZ = (beat.beatIndex % 2 === 0 ? 1 : -1) * 0.03 * beat.pulse;
-      showGhost = true;
+      // Smooth elastic keyframe snap on slash/run transitions
+      const useRun = beat.beatInBar === 3;
+      spriteKey = useRun ? "chorus_run2" : "chorus_slash";
+      height = 7.9 + beat.pulse * 0.25;
+      posX = cut.id === "C14" ? lerp(2.0, 1.25, easeOutCubic(p)) : lerp(-1.5, -0.65, easeOutCubic(p));
+      posY = -0.22 + Math.sin(beat.rawBeat * Math.PI) * 0.18;
+      windAmp = 2.8;
+      windFreq = 9.5;
+      squash = beat.pulse * 0.72;
+      trailCount = 3;
+      trailDir = cut.id === "C14" ? [0.32, -0.08] : [-0.32, -0.08];
       break;
     }
     case "chorus_run_right": {
       spriteKey = beat.beatIndex % 2 === 0 ? "chorus_run1" : "chorus_run2";
-      height = 6.9 + beat.pulse * 0.32;
-      posX = lerp(-1.6, 1.4, easeOutCubic(p));
-      posY = -0.1 + Math.abs(Math.sin(beat.rawBeat * Math.PI)) * 0.45;
-      rotZ = -0.05 + beat.pulse * 0.04;
-      showGhost = true;
+      // Fluid parabolic stride arc synced to 160.64 BPM beat!
+      const strideArc = Math.abs(Math.sin(beat.rawBeat * Math.PI));
+      height = 7.0;
+      posX = lerp(-2.1, 1.8, easeInOutCubic(p));
+      posY = -0.35 + strideArc * 0.72;
+      rotZ = lerp(-0.07, 0.04, strideArc);
+      windAmp = 3.1;
+      windFreq = 10.5;
+      squash = beat.pulse * 0.85;
+      trailCount = 3;
+      trailDir = [-0.42, -0.08];
       break;
     }
     case "chorus_run_jump": {
       spriteKey = beat.beatIndex % 2 === 0 ? "chorus_run2" : "chorus_run1";
-      height = 7.2 + beat.pulse * 0.3;
-      posX = lerp(-0.6, 0.8, p);
-      posY = lerp(-0.8, 0.85, Math.sin(p * Math.PI)) + beat.pulse * 0.2;
-      rotZ = lerp(-0.08, 0.08, p);
-      showGhost = true;
+      const arcY = Math.sin(p * Math.PI);
+      height = 7.3;
+      posX = lerp(-1.0, 1.1, p);
+      posY = lerp(-0.9, 1.05, arcY);
+      rotZ = lerp(-0.10, 0.08, p);
+      windAmp = 3.2;
+      windFreq = 10.2;
+      squash = beat.pulse * 0.75;
+      trailCount = 3;
+      trailDir = [-0.36, -0.22];
       break;
     }
     case "chorus_flash_tri": {
-      // 3-stage graphic match-cut during the 3s instrumental peak!
       if (p < 0.33) {
         spriteKey = "closeup_open";
-        height = 7.5 + beat.pulse * 0.4;
+        isCloseup = true;
+        height = 7.6;
         posX = 0;
         posY = 0.05;
       } else if (p < 0.66) {
         spriteKey = "chorus_slash";
-        height = 8.1 + beat.pulse * 0.35;
+        height = 8.2;
         posX = 0.4;
         posY = -0.15;
       } else {
         spriteKey = "chorus_run2";
-        height = 7.4 + beat.pulse * 0.35;
-        posX = lerp(-0.8, 0.9, (p - 0.66) / 0.34);
-        posY = 0.1;
+        height = 7.5;
+        posX = lerp(-1.0, 1.1, (p - 0.66) / 0.34);
+        posY = 0.15 + Math.sin(p * Math.PI * 3) * 0.25;
       }
-      showGhost = true;
+      windAmp = 3.0;
+      windFreq = 10.5;
+      squash = beat.pulse * 0.9;
+      trailCount = 3;
+      trailDir = [-0.35, -0.08];
       break;
     }
     case "chorus_run_left_sweep": {
       spriteKey = beat.beatIndex % 2 === 0 ? "chorus_run2" : "chorus_run1";
-      height = 7.3 + beat.pulse * 0.3;
-      posX = lerp(-2.4, 2.2, p);
-      posY = 0.15 + Math.sin(p * Math.PI * 2) * 0.35;
-      rotZ = -0.07;
-      showGhost = true;
+      const strideArc = Math.abs(Math.sin(beat.rawBeat * Math.PI));
+      height = 7.3;
+      posX = lerp(-2.7, 2.4, p);
+      posY = -0.15 + strideArc * 0.65;
+      rotZ = -0.08 + strideArc * 0.05;
+      windAmp = 3.4;
+      windFreq = 11.2;
+      squash = beat.pulse * 0.8;
+      trailCount = 3;
+      trailDir = [-0.48, -0.05];
       break;
     }
     case "chorus_grab_to_slash": {
-      // Switches arm action right on "鳴らし直せ" (55.20s)!
-      const slashed = timeSec >= 55.15;
+      const slashed = timeSec >= 55.10;
       spriteKey = slashed ? "chorus_slash" : "reach_grab";
-      height = slashed ? 8.3 + beat.pulse * 0.35 : 7.8;
-      posX = slashed ? 0.6 : -0.6;
+      const snapKick = slashed ? Math.exp(-Math.max(0, timeSec - 55.10) * 8.5) : 0;
+      height = slashed ? 8.3 + snapKick * 0.45 : 7.8;
+      posX = slashed ? 0.65 : -0.6;
       posY = slashed ? -0.15 : -0.45;
-      showGhost = true;
+      windAmp = 3.0;
+      windFreq = 9.8;
+      squash = snapKick * 1.1 + beat.pulse * 0.65;
+      trailCount = 3;
+      trailDir = [-0.34, -0.12];
       break;
     }
     case "chorus_climax_hero": {
       spriteKey = beat.beatInBar === 2 ? "closeup_open" : "chorus_slash";
-      height = 8.4 + beat.pulse * 0.38;
+      isCloseup = spriteKey === "closeup_open";
+      height = 8.4;
       posX = 0.3;
-      posY = -0.2 + beat.pulse * 0.2;
-      showGhost = true;
+      posY = -0.18;
+      windAmp = 3.2;
+      windFreq = 10.8;
+      squash = beat.pulse * 0.85;
+      trailCount = 3;
+      trailDir = [-0.30, -0.10];
       break;
     }
     case "chorus_exit_run": {
       spriteKey = beat.beatIndex % 2 === 0 ? "chorus_run1" : "chorus_run2";
       height = lerp(7.4, 4.8, easeInOutCubic(p));
-      posX = lerp(-0.5, 2.2, p);
-      posY = lerp(0.0, 1.4, p);
+      posX = lerp(-0.5, 2.4, p);
+      posY = lerp(0.0, 1.5, p);
       opacity = 1 - smoothstep(0.65, 1.0, p);
-      showGhost = true;
+      windAmp = 2.6;
+      windFreq = 8.8;
+      trailCount = 2;
+      trailDir = [-0.36, -0.14];
       break;
     }
     case "outro_turn": {
-      spriteKey = timeSec >= 64.1 ? "outro_smile" : "outro_back";
+      spriteKey = timeSec >= 64.0 ? "outro_smile" : "outro_back";
       height = 7.6;
       posX = lerp(1.6, 1.2, easeOutCubic(p));
-      posY = -0.4 + Math.sin(timeSec * 1.4) * 0.06;
-      rotZ = Math.sin(timeSec * 1.1) * 0.012;
+      posY = -0.38;
+      windAmp = 1.25;
+      windFreq = 3.8;
+      breath = 0.018;
+      squash = 0;
       break;
     }
     case "outro_fade_out": {
       spriteKey = "outro_smile";
       height = lerp(7.6, 6.4, p);
       posX = lerp(1.2, 2.8, easeInOutCubic(p));
-      posY = -0.4;
-      opacity = 1 - smoothstep(0.18, 0.52, p);
+      posY = -0.38;
+      opacity = 1 - smoothstep(0.22, 0.56, p);
+      windAmp = 1.3;
+      windFreq = 3.6;
+      breath = 0.015;
+      squash = 0;
       break;
     }
   }
@@ -1021,43 +1287,100 @@ const CharacterLayer3D: React.FC<{
 
   const entry = textures.sprites[spriteKey];
   const width = height * entry.aspect;
-  const ghostColor = cut.palette === "chorus_red" ? COLORS.ink : COLORS.red;
+
+  // Dynamic 逆光 backlight rim color unified to our strict 3-color palette
+  const rimColor =
+    cut.palette === "chorus_white" || cut.palette === "outro_white"
+      ? COLORS.red
+      : cut.palette === "chorus_red"
+        ? COLORS.white
+        : cut.palette === "pre"
+          ? COLORS.red
+          : COLORS.white;
+  const rimStrength =
+    cut.palette === "outro_white"
+      ? 0.45
+      : cut.palette === "chorus_red" || cut.palette === "chorus_white"
+        ? 0.82 + beat.pulse * 0.18
+        : 0.62 + beat.pulse * 0.25;
+  const rimDir: [number, number] = posX >= 0 ? [-0.8, 0.6] : [0.8, 0.6];
+
+  const trailColor1 = cut.palette === "chorus_red" ? COLORS.ink : COLORS.red;
+  const trailColor2 = cut.palette === "chorus_white" ? COLORS.ink : COLORS.white;
 
   return (
-    <group position={[posX, posY, posZ]} rotation={[0, 0, rotZ]}>
-      {/* Beat-reactive graphic echo silhouette behind character during peak energy cuts */}
-      {showGhost && (
-        <mesh position={[-0.22 - beat.pulse * 0.25, -0.06, -0.45]}>
-          <planeGeometry args={[width, height]} />
-          <meshBasicMaterial
-            map={entry.tex}
-            color={ghostColor}
-            transparent
-            opacity={0.42 * opacity}
-            depthWrite={false}
-            toneMapped={false}
-          />
+    <group>
+      {/* 3D Ground Contact Shadow so Minato stands physically planted on the station platform */}
+      {showGroundShadow && (
+        <mesh position={[posX, -3.08, posZ]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+          <circleGeometry args={[1.35, 32]} />
+          <meshBasicMaterial color={COLORS.ink} transparent opacity={0.55} depthWrite={false} />
         </mesh>
       )}
 
-      {/* Primary character plane fused into the 3D stage */}
-      <mesh renderOrder={5}>
-        <planeGeometry args={[width, height]} />
-        <meshBasicMaterial
-          map={entry.tex}
-          color={tint}
-          transparent
+      <group position={[posX, posY, posZ]} rotation={[0, 0, rotZ]}>
+        {/* Multi-layer staggered anime motion afterimage smears */}
+        {Array.from({ length: trailCount }).map((_, ti) => {
+          const depth = ti + 1;
+          const lagTime = timeSec - depth * 0.045;
+          const trailOp = (0.36 / depth) * opacity * (0.7 + beat.pulse * 0.5);
+          return (
+            <group
+              key={ti}
+              position={[
+                trailDir[0] * depth * (0.85 + beat.pulse * 0.45),
+                trailDir[1] * depth,
+                -0.32 * depth,
+              ]}
+            >
+              <AnimeCharacterMesh
+                tex={entry.tex}
+                width={width}
+                height={height}
+                timeSec={lagTime}
+                windAmp={windAmp * 1.15}
+                windFreq={windFreq}
+                breath={breath}
+                squash={squash * 0.7}
+                curveDepth={0.28}
+                isCloseup={isCloseup}
+                tint={ti % 2 === 0 ? trailColor1 : trailColor2}
+                rimColor={rimColor}
+                rimStrength={0}
+                rimDir={rimDir}
+                opacity={trailOp}
+                ghostMode
+                renderOrder={4 - ti}
+              />
+            </group>
+          );
+        })}
+
+        {/* Primary subdivided shader-rigged character */}
+        <AnimeCharacterMesh
+          tex={entry.tex}
+          width={width}
+          height={height}
+          timeSec={timeSec}
+          windAmp={windAmp}
+          windFreq={windFreq}
+          breath={breath}
+          squash={squash}
+          curveDepth={isCloseup ? 0.16 : 0.34}
+          isCloseup={isCloseup}
+          tint={tint}
+          rimColor={rimColor}
+          rimStrength={rimStrength}
+          rimDir={rimDir}
           opacity={opacity}
-          alphaTest={0.04}
-          depthWrite={false}
-          toneMapped={false}
+          renderOrder={5}
         />
-      </mesh>
+      </group>
     </group>
   );
 };
 
-/** Far-horizon illustrated 3D backdrop plate for genuine parallax depth */
+/** Oversized far-horizon illustrated 3D backdrop plate (zero edge clipping at any tilt/FOV) */
 const HorizonBackdrop3D: React.FC<{
   timeSec: number;
   cut: CutDef;
@@ -1072,7 +1395,7 @@ const HorizonBackdrop3D: React.FC<{
     cut.id === "C01" || cut.id === "C02"
       ? 0.22
       : cut.palette === "outro_white"
-        ? lerp(0.85, 0.28, smoothstep(68.5, 73.5, timeSec))
+        ? lerp(0.85, 0.28, smoothstep(69.5, 74.2, timeSec))
         : cut.palette === "chorus_white"
           ? 0.65
           : 0.58;
@@ -1098,7 +1421,6 @@ export const Stage3D: React.FC = () => {
   const cut = getCutAtTime(timeSec);
   const textures = usePreloadedTextures();
 
-  // Deterministic seeded shards (identical every render! Keep center corridor clear for face)
   const shards = useMemo<ShardDatum[]>(() => {
     const rng = mulberry32(20261128);
     return Array.from({ length: 72 }).map(() => {
