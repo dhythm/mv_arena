@@ -1,0 +1,6 @@
+You are creating an animation frame variation for the EXACT SAME character Minato from the attached reference images.
+CRITICAL ALIGNMENT RULE: Keep the exact same camera framing, character scale, body position, white trench coat, dark turtleneck, red cuff straps, red earphone cord, linework thickness, and strict 3-color palette (#0B1026 Midnight Ink, #F4F5F0 Paper White, #FF3333 Signal Vermilion Red) as the second attached pose image.
+Place her completely isolated against the EXACT same 100% solid uniform flat bright chroma-key green background (#00FF00) with ZERO shadows, ZERO floor, ZERO extra colors, ZERO gradients.
+SPECIFIC DELTA CHANGE from the second image (standing base pose):
+Keep her exact standing body position, head position, coat, legs, and camera framing 100% identical so it overlays seamlessly as an eye-blink frame.
+ONLY change: Gently close both of her eyes in a clean anime mid-blink (sharp dark eyelashes curved downward), keeping her mouth calmly closed.

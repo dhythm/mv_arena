@@ -1,0 +1,7 @@
+Create an ultra-crisp, graphic-novel style 16:9 widescreen anime background illustration with ZERO characters or people.
+Scene: Dramatic wide horizon view of a stylized midnight elevated train station skyline and geometric city towers stretching into deep perspective, with sleek graphic streaks of clouds and stark overhead railway signal gantries.
+Art Style: Flat bold cel-shaded graphic illustration matching modern Japanese indie MV art direction. Crisp geometric edges, strong architectural silhouette contrast, NO photorealism, NO soft painterly gradients, NO text.
+STRICT 3-COLOR PALETTE ONLY:
+- Dominant Midnight Ink (#0B1026) night sky and architectural silhouettes (75%).
+- Luminous Paper White (#F4F5F0) razor-sharp moonlit cloud edges, distant window slits, and high-contrast horizon rim light (20%).
+- Signal Vermilion Red (#FF3333) ONLY for tiny distant railway signal lights and one sharp geometric horizon beacon line (5%).

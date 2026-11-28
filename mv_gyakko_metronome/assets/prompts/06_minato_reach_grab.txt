@@ -1,0 +1,6 @@
+You are creating an animation frame variation for the EXACT SAME character Minato from the attached reference images.
+CRITICAL ALIGNMENT RULE: Keep the exact same camera framing, character scale, body position, white trench coat, dark turtleneck, red cuff straps, red earphone cord, linework thickness, and strict 3-color palette (#0B1026 Midnight Ink, #F4F5F0 Paper White, #FF3333 Signal Vermilion Red) as the second attached pose image.
+Place her completely isolated against the EXACT same 100% solid uniform flat bright chroma-key green background (#00FF00) with ZERO shadows, ZERO floor, ZERO extra colors, ZERO gradients.
+SPECIFIC DELTA CHANGE from the second image (reaching ready pose):
+Keep the exact same 3:4 thigh-up framing, torso, head angle, and character identity.
+ACTION CHANGE (Arm & Expression delta): Raise her right arm dynamically forward and upward toward the upper-right of the frame with her hand reaching out to decisively grab an invisible pendulum needle (do NOT draw any object in her hand, keep fingers cleanly gripping empty air). Open her mouth singing/shouting with fierce determination, eyes wide with a bright Signal Vermilion (#FF3333) highlight glint, coat collar flaring dynamically.

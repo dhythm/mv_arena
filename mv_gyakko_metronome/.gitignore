@@ -1,0 +1,20 @@
+# Rendered videos, contact sheets, and verification outputs (re-generatable)
+out/
+
+# Remotion dependencies & auto-staged public copies (re-created by npm ci & render.mjs)
+video/node_modules/
+video/public/
+
+# Intermediate raw chroma-key images, preview composites, and API batch logs
+assets/raw/
+assets/preview_*.png
+assets/batch*_log.json
+
+# Unused takes, raw untrimmed audio, and intermediate ASR dumps
+audio/take1*
+audio/take2*
+
+# OS / Python caches
+.DS_Store
+__pycache__/
+*.pyc
