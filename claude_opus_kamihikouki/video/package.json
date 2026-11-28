@@ -1,0 +1,31 @@
+{
+  "name": "kamihikouki-mv",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "test": "tsx --test tests/lyrics.test.tsx",
+    "prepare:public": "bash scripts/prepare_public.sh",
+    "render": "bash scripts/prepare_public.sh && remotion render src/index.ts MV ../out/kamihikouki_mv.mp4 --codec=h264 --crf=18",
+    "check:bounds": "node scripts/check_bounds.mjs 3"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@remotion/cli": "^4.0.547",
+    "@remotion/three": "^4.0.547",
+    "@types/react": "^19.3.3",
+    "@types/three": "^0.187.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.547",
+    "three": "^0.187.0",
+    "typescript": "^7.0.2"
+  },
+  "devDependencies": {
+    "@remotion/bundler": "^4.0.547",
+    "@remotion/renderer": "^4.0.547",
+    "@types/node": "^26.6.11",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.15"
+  }
+}

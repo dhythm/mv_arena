@@ -1,0 +1,23 @@
+# 再出力に必要なものだけをコミットする（mv_arena/AGENTS.md）
+out/
+models/
+.venv/
+.venv_sep/
+.uvcache/
+.hf/
+video/node_modules/
+video/public/
+video/out/
+# 中間素材（採用した曲 ace_a.mp3 だけ残す）
+audio/*
+!audio/ace_a.mp3
+# 生成の作業ログと、映像に使わない設定画
+assets/raw/*_reply.txt
+assets/raw/*.log
+assets/raw/01_codex*.txt
+assets/raw/01_charsheet.png
+# 出力に不要なもの（手元にのみ残す）：生成の指示文、生成・時刻測定のスクリプト
+.DS_Store
+assets/prompt_01.txt
+assets/prompts/
+scripts/
