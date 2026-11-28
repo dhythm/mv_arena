@@ -8,8 +8,6 @@ import {
   easeInOutCubic,
   easeOutCubic,
   easeOutExpo,
-  getBeatInfo,
-  getIntroClickState,
   lerp,
   smoothstep,
 } from "../theme";
@@ -20,13 +18,8 @@ export const GraphicOverlays: React.FC = () => {
   const { fps } = useVideoConfig();
   const timeSec = frame / fps;
   const cut = getCutAtTime(timeSec);
-  const beat = getBeatInfo(timeSec);
-  const intro = getIntroClickState(timeSec);
 
   const isChorusRed = cut.palette === "chorus_red";
-  const isLightBg = cut.palette === "chorus_white" || cut.palette === "outro_white";
-  const hudColor = isLightBg ? COLORS.ink : COLORS.white;
-  const accentColor = isChorusRed ? COLORS.ink : COLORS.red;
 
   // Major transition flashes / wipes anchored on ACE Music Version A exact musical boundaries:
   // 1) Intro 1 -> Intro 2 band drop at 6.28s (white slash wipe)
@@ -88,69 +81,6 @@ export const GraphicOverlays: React.FC = () => {
         overflow: "hidden",
       }}
     >
-      {/* Top & bottom minimalist calibration tick ruler (strictly 3-color graphic frame) */}
-      {timeSec < 71.5 && (
-        <div
-          style={{
-            position: "absolute",
-            top: 22,
-            left: 56,
-            right: 56,
-            height: 14,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            opacity: cut.section === "outro" ? 0.35 : 0.7,
-          }}
-        >
-          {Array.from({ length: 33 }).map((_, i) => {
-            const isActiveTick = i === Math.floor((timeSec / TIMELINE.duration_sec) * 32);
-            const isMajor = i % 8 === 0;
-            return (
-              <div
-                key={i}
-                style={{
-                  width: isActiveTick ? 5 : isMajor ? 3 : 1.5,
-                  height: isActiveTick ? 14 : isMajor ? 10 : 5,
-                  backgroundColor: isActiveTick ? accentColor : hudColor,
-                  transform: isActiveTick ? `scaleY(${1 + beat.pulse * 0.4})` : undefined,
-                }}
-              />
-            );
-          })}
-        </div>
-      )}
-
-      {/* Intro C01-C02 subtle BPM telemetry pulse in top-right safe area */}
-      {timeSec < 5.6 && (
-        <div
-          style={{
-            position: "absolute",
-            top: 48,
-            right: 64,
-            fontFamily: FONTS.mono,
-            fontSize: 22,
-            letterSpacing: "0.18em",
-            color: COLORS.white,
-            display: "flex",
-            alignItems: "center",
-            gap: 14,
-            opacity: 0.9,
-          }}
-        >
-          <span
-            style={{
-              display: "inline-block",
-              width: 12,
-              height: 12,
-              backgroundColor: COLORS.red,
-              transform: `scale(${0.85 + intro.clickPulse * 0.75})`,
-            }}
-          />
-          <span>BPM 160 // 00:0{Math.floor(timeSec)}</span>
-        </div>
-      )}
-
       {/* C04 Main Title: 逆光メトロノーム */}
       {mainTitleActive && (
         <div
@@ -229,9 +159,9 @@ export const GraphicOverlays: React.FC = () => {
               whiteSpace: "nowrap",
               transform: `translateX(${lerp(180, -40, easeOutCubic(subTitleT))}px)`,
             }}
-          >
-            BACKLIGHT METRONOME // 160 BPM
-          </div>
+            >
+              BACKLIGHT METRONOME
+            </div>
         </div>
       )}
 
